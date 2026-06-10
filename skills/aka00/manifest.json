@@ -1,0 +1,71 @@
+{
+  "name": "aka00",
+  "version": "0.1.0",
+  "description": "AKA-00 LeKiwi-derived mobile robot: wheeled base + gripper, driven over the board's HTTP /api/control. Real hardware only.",
+  "tools": [
+    {
+      "name": "move_forward",
+      "description": "Drive the base forward at `speed` for `duration_ms`, then auto-stop. Time-bounded and self-terminating.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "speed": { "type": "integer", "minimum": 0, "maximum": 50, "description": "velocity 0-50 (default 20)" },
+          "duration_ms": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "run time in milliseconds (default 800)" }
+        }
+      }
+    },
+    {
+      "name": "move_backward",
+      "description": "Drive the base backward at `speed` for `duration_ms`, then auto-stop.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "speed": { "type": "integer", "minimum": 0, "maximum": 50, "description": "velocity 0-50 (default 20)" },
+          "duration_ms": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "run time in milliseconds (default 800)" }
+        }
+      }
+    },
+    {
+      "name": "turn_left",
+      "description": "Rotate the base left (counter-clockwise) at `speed` for `duration_ms`, then auto-stop.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "speed": { "type": "integer", "minimum": 0, "maximum": 50, "description": "velocity 0-50 (default 20)" },
+          "duration_ms": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "run time in milliseconds (default 800)" }
+        }
+      }
+    },
+    {
+      "name": "turn_right",
+      "description": "Rotate the base right (clockwise) at `speed` for `duration_ms`, then auto-stop.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "speed": { "type": "integer", "minimum": 0, "maximum": 50, "description": "velocity 0-50 (default 20)" },
+          "duration_ms": { "type": "integer", "minimum": 0, "maximum": 5000, "description": "run time in milliseconds (default 800)" }
+        }
+      }
+    },
+    {
+      "name": "stop",
+      "description": "Halt all base motion immediately.",
+      "input_schema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "grab",
+      "description": "Close the gripper to grasp an object.",
+      "input_schema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "release",
+      "description": "Open the gripper to release an object.",
+      "input_schema": { "type": "object", "properties": {} }
+    },
+    {
+      "name": "get_ip",
+      "description": "Return the robot's IP address (health / diagnostic).",
+      "input_schema": { "type": "object", "properties": {} }
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""octos app-skill `main` for the AKA-00 (LeKiwi-derived) mobile robot.
+
+octos spawns this once per tool call as `main <tool_name>`, passing the tool args as a
+JSON object on stdin, and expects a single JSON object on stdout:
+
+    {"output": <str>, "success": <bool>}
+
+AKA-00 exposes its own HTTP control server on the board, so this skill needs no dora /
+simulation / IK — each tool maps to a GET /api/control?action=... request (or GET
+/api/ip). Configure the robot's address via env:
+
+    AKA_URL            robot base URL, port 80 (default http://192.168.1.100)
+    AKA_HTTP_TIMEOUT   per-request timeout seconds (default 5)
+    AKA_MAX_DURATION_MS hard cap on a single move's run time (default 5000)
+
+Motion is time-bounded: every move runs at `speed` (0-50) for `duration_ms` then the board
+auto-stops, so commands are self-terminating. On any motion error the skill best-effort
+sends action=stop before reporting failure.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+
+AKA_URL = os.environ.get("AKA_URL", "http://192.168.1.100").rstrip("/")
+HTTP_TIMEOUT = float(os.environ.get("AKA_HTTP_TIMEOUT", "5"))
+
+SPEED_MIN, SPEED_MAX = 0, 50
+SPEED_DEFAULT = 20
+DUR_DEFAULT_MS = 800
+DUR_MAX_MS = int(os.environ.get("AKA_MAX_DURATION_MS", "5000"))
+
+# octos motion tool -> /api/control action value
+DRIVE = {
+    "move_forward": "up",
+    "move_backward": "down",
+    "turn_left": "left",
+    "turn_right": "right",
+}
+
+
+def _emit(output, success: bool) -> None:
+    print(json.dumps({"output": str(output), "success": bool(success)}))
+    sys.exit(0)
+
+
+def _clamp(v: int, lo: int, hi: int) -> int:
+    return max(lo, min(hi, v))
+
+
+def _get(path: str):
+    url = AKA_URL + path
+    with urllib.request.urlopen(url, timeout=HTTP_TIMEOUT) as r:
+        body = r.read().decode("utf-8", "replace").strip()
+        return r.status, body
+
+
+def _control(action: str, speed=None, time_ms=None):
+    q = {"action": action}
+    if speed is not None:
+        q["speed"] = _clamp(int(speed), SPEED_MIN, SPEED_MAX)
+    if time_ms is not None:
+        q["time"] = _clamp(int(time_ms), 0, DUR_MAX_MS)
+    status, body = _get("/api/control?" + urllib.parse.urlencode(q))
+    return status, body, q
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        _emit("usage: main <tool_name>", False)
+    tool = sys.argv[1]
+
+    raw = sys.stdin.read().strip()
+    try:
+        args = json.loads(raw) if raw else {}
+    except json.JSONDecodeError as e:
+        _emit(f"invalid JSON args: {e}", False)
+    if not isinstance(args, dict):
+        args = {}
+
+    try:
+        if tool in DRIVE:
+            speed = args.get("speed", SPEED_DEFAULT)
+            dur = args.get("duration_ms", DUR_DEFAULT_MS)
+            status, body, q = _control(DRIVE[tool], speed, dur)
+            ok = status == 200
+            _emit(
+                f"{tool}: action={q['action']} speed={q['speed']} time={q['time']}ms"
+                f" -> HTTP {status}" + (f" {body}" if body else ""),
+                ok,
+            )
+        elif tool == "stop":
+            status, body, _ = _control("stop")
+            _emit(f"stop -> HTTP {status}" + (f" {body}" if body else ""), status == 200)
+        elif tool in ("grab", "release"):
+            status, body, _ = _control(tool)  # action=grab / action=release
+            _emit(f"{tool} -> HTTP {status}" + (f" {body}" if body else ""), status == 200)
+        elif tool == "get_ip":
+            status, body = _get("/api/ip")
+            _emit(body if status == 200 else f"HTTP {status}", status == 200)
+        else:
+            _emit(f"unknown tool '{tool}'", False)
+    except Exception as e:  # noqa: BLE001 - report any failure as a tool result
+        # best-effort safety: halt motion if a drive command errored mid-flight
+        if tool in DRIVE:
+            try:
+                _get("/api/control?action=stop")
+            except Exception:
+                pass
+        _emit(f"{tool} failed: {e.__class__.__name__}: {e}", False)
+
+
+if __name__ == "__main__":
+    main()
