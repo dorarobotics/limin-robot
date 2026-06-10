@@ -36,6 +36,14 @@ octos chat
 > move forward briefly, then grab
 ```
 
+**No hardware? Dry-run.** Set `AKA_DRY_RUN=1` and each tool logs the would-be HTTP call to
+the console (stderr) instead of sending it, e.g. for `octos chat: "move up, then left"`:
+
+```
+[aka00] DRY-RUN  GET http://192.168.1.100/api/control?action=up&speed=20&time=800
+[aka00] DRY-RUN  GET http://192.168.1.100/api/control?action=left&speed=20&time=800
+```
+
 ### Limitations (per the documented API)
 - Open-loop: no odometry / pose / encoder feedback (no localization verb).
 - Arm = gripper only (`grab`/`release`); no joint-level arm control / IK, so no `pick_at`.

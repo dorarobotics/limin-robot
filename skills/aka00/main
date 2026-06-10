@@ -28,6 +28,10 @@ import urllib.request
 
 AKA_URL = os.environ.get("AKA_URL", "http://192.168.1.100").rstrip("/")
 HTTP_TIMEOUT = float(os.environ.get("AKA_HTTP_TIMEOUT", "5"))
+# AKA_DRY_RUN=1: don't talk to hardware — log the would-be GET to the console (stderr,
+# where `octos serve` runs) and report success. Lets you exercise the skill via octos
+# chat with no robot attached and see exactly which /api/control calls fire.
+DRY_RUN = os.environ.get("AKA_DRY_RUN", "0").lower() in ("1", "true", "yes")
 
 SPEED_MIN, SPEED_MAX = 0, 50
 SPEED_DEFAULT = 20
@@ -54,6 +58,10 @@ def _clamp(v: int, lo: int, hi: int) -> int:
 
 def _get(path: str):
     url = AKA_URL + path
+    if DRY_RUN:
+        # log to stderr so it shows on the `octos serve` console; return a synthetic 200
+        print(f"[aka00] DRY-RUN  GET {url}", file=sys.stderr, flush=True)
+        return 200, "(dry-run; no request sent)"
     with urllib.request.urlopen(url, timeout=HTTP_TIMEOUT) as r:
         body = r.read().decode("utf-8", "replace").strip()
         return r.status, body

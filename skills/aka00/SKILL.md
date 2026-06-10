@@ -45,6 +45,20 @@ export AKA_URL=http://<robot-ip>      # e.g. http://192.168.1.50  (default: http
 
 The skill's `main` reads `AKA_URL` and issues `GET /api/control?...` requests.
 
+### Dry-run (no hardware)
+
+Set `AKA_DRY_RUN=1` to exercise the skill **without a robot**: each tool logs the
+would-be request to the console (stderr, where `octos serve` runs) and reports success,
+instead of sending it. Useful for validating that `octos chat` maps your prompts to the
+right calls.
+
+```bash
+AKA_DRY_RUN=1 octos serve
+# octos chat: "move up, then left"  ->  console shows:
+#   [aka00] DRY-RUN  GET http://192.168.1.100/api/control?action=up&speed=20&time=800
+#   [aka00] DRY-RUN  GET http://192.168.1.100/api/control?action=left&speed=20&time=800
+```
+
 ## Tools
 
 Motion is **time-bounded**: each move runs at `speed` (0–50) for `duration_ms`, then the
